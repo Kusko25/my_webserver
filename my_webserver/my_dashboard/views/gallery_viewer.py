@@ -1,5 +1,6 @@
 import json
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlparse
 
@@ -7,6 +8,9 @@ import requests
 from bs4 import BeautifulSoup
 from django.urls import reverse
 from django.views.generic import FormView
+from django.conf import settings
+from django.templatetags.static import static
+from django.utils.text import slugify
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -130,18 +134,20 @@ class GalleryViewerAPI(APIView):
         gallery: dict[str,Any] = {'active': True}
         gallery['url'] = url
         
-        # Image URL
-        gallery['img_url'] = soup.find('img', id='img')
-        assert gallery['img_url']
-        gallery['img_url'] = gallery['img_url']['src']
-        
         # Misc
         assert soup.title is not None
         gallery['title'] = soup.title.string
+        assert gallery['title'] is not None
         length = soup.select_one("div#i2 div.sn div")
         assert length
         length = length.text
         gallery['current'], gallery['length'] = (int(x.strip()) for x in length.split('/'))
+        
+        # Image URL
+        gallery['img_url'] = soup.find('img', id='img')
+        assert gallery['img_url']
+        gallery['img_url'] = gallery['img_url']['src']
+        gallery['img_url'] = cls.store_static_img(gallery['img_url'], gallery['title'], gallery['img_url'].split('/')[-1])
         
         # Next URL
         gallery['next_url'] = soup.find('a', id='next')
@@ -171,3 +177,19 @@ class GalleryViewerAPI(APIView):
         response = session.get(url, cookies=cookies)
         response.raise_for_status()
         return BeautifulSoup(response.text, 'html.parser')
+    
+    @classmethod
+    def store_static_img(cls, url, gallery_name:str, file_name:str):
+        gallery_name = slugify(gallery_name)
+        path = Path(settings.STATIC_ROOT) / "gallery_files" / gallery_name / file_name
+        path.parent.mkdir(parents=True,exist_ok=True)
+        if not path.exists():
+            try:
+                session = requests.Session()
+                response = session.get(url, cookies={"nw":"1"})
+                response.raise_for_status()
+                with path.open("wb") as file:
+                    file.write(response.content)
+            except requests.HTTPError:
+                return url
+        return static(f'gallery_files/{gallery_name}/{file_name}')

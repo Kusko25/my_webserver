@@ -66,6 +66,8 @@ class WeatherInfoView(APIView):
                     return icon_url('5-8')
                 case 4: #cloud grey
                     return icon_url('8-8')
+                case 5: #cloud grey
+                    return icon_url('40')
                 case 7: #rain 1 drops
                     return icon_url('7')
                 case 8: #rain 2 drops

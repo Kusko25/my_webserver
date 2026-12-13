@@ -8,3 +8,4 @@ my_webserver/uv.lock
 my_webserver/webserver.log*
 my_webserver/staticfiles/*
 my_webserver/static/images/weather/fullsize/*
+my_webserver/static/gallery_files/*
